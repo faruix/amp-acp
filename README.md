@@ -77,6 +77,27 @@ Download the binary for your platform, make it executable (`chmod +x` on Linux/m
 
 Requires Node.js 18+.
 
+### Lody built-in Amp provider
+
+Lody's built-in provider launches the public `amp-acp` npm package. To keep the
+built-in provider command unchanged while using this fork, build and install the
+fork over both npx cache copies used by Lody:
+
+```bash
+git clone https://github.com/faruix/amp-acp.git
+cd amp-acp
+./install-lody.sh
+```
+
+The installer initializes missing cache entries, preserves each original entry
+as `dist/index.js.pre-faruix`, and verifies the installed file. Restart Lody and
+click **Retry** in the built-in Amp provider after it completes. Rerun the script
+after pulling fork updates, clearing npm caches, or upgrading to a new upstream
+`amp-acp` version.
+
+Set `LODY_NPM_CACHE` or `AMP_ACP_NPM_CACHE` when either cache is stored outside
+its default location. Run `./install-lody.sh --help` for all options.
+
 ## Authentication
 
 Run `amp login` before starting amp-acp. The adapter and CLI share the same Amp credentials. For headless environments, `AMP_API_KEY` is also supported. `amp-acp --setup` remains available as an interactive API-key setup fallback.
