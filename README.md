@@ -91,6 +91,7 @@ Run `amp login` before starting amp-acp. The adapter and CLI share the same Amp 
 - **Session configuration** — Configure permissions (*Default* or *Bypass*) and the current Amp mode (`low`, `medium`, `high`, or `ultra`) via ACP config options
 - **`/init` command** — Type `/init` to generate an `AGENTS.md` file for your project
 - **Conversation continuity** — Thread context is preserved across multiple prompts within a session
+- **Conversation history** — ACP clients can list, import, and continue existing Amp threads through `session/list` and `session/load`
 
 ### Continuing the latest thread on session start
 

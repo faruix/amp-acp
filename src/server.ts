@@ -21,6 +21,10 @@ import {
   type WriteTextFileResponse,
   type ClientCapabilities,
   type SessionConfigOption,
+  type ListSessionsRequest,
+  type ListSessionsResponse,
+  type LoadSessionRequest,
+  type LoadSessionResponse,
 } from '@agentclientprotocol/sdk';
 import {
   createAmpTransport,
@@ -29,6 +33,7 @@ import {
 } from './amp-transport.js';
 import { convertAcpMcpServersToAmpConfig, type AmpMcpConfig } from './mcp-config.js';
 import { toAcpNotifications } from './to-acp.js';
+import { createAmpHistory, type AmpHistory } from './amp-history.js';
 import path from 'node:path';
 import packageJson from '../package.json';
 
@@ -132,12 +137,18 @@ interface InitializeResponseWithAgentInfo extends InitializeResponse {
 export class AmpAcpAgent implements Agent {
   private client: AgentSideConnection;
   private transport: AmpTransport;
+  private history: AmpHistory;
   sessions = new Map<string, SessionState>();
   private clientCapabilities?: ClientCapabilities;
 
-  constructor(client: AgentSideConnection, transport = createAmpTransport()) {
+  constructor(
+    client: AgentSideConnection,
+    transport = createAmpTransport(),
+    history = createAmpHistory(),
+  ) {
     this.client = client;
     this.transport = transport;
+    this.history = history;
   }
 
   async initialize(request: InitializeRequest): Promise<InitializeResponseWithAgentInfo> {
@@ -151,8 +162,10 @@ export class AmpAcpAgent implements Agent {
         version: PACKAGE_VERSION,
       },
       agentCapabilities: {
+        loadSession: true,
         promptCapabilities: { image: true, embeddedContext: true },
         mcpCapabilities: { http: true, sse: true },
+        sessionCapabilities: { list: {} },
       },
       authMethods: [
         {
@@ -213,6 +226,33 @@ export class AmpAcpAgent implements Agent {
     });
 
     return result;
+  }
+
+  async listSessions(params: ListSessionsRequest): Promise<ListSessionsResponse> {
+    return this.history.listSessions(params);
+  }
+
+  async loadSession(params: LoadSessionRequest): Promise<LoadSessionResponse> {
+    const thread = await this.history.loadThread(params.sessionId);
+    const session: SessionState = {
+      threadId: params.sessionId,
+      controller: null,
+      cancelled: false,
+      active: false,
+      mode: 'default',
+      model: 'medium',
+      mcpConfig: convertAcpMcpServersToAmpConfig(params.mcpServers),
+      cwd: params.cwd || process.cwd(),
+    };
+    this.sessions.set(params.sessionId, session);
+
+    for (const message of thread.messages) {
+      for (const notification of toAcpNotifications(message, params.sessionId)) {
+        await this.client.sessionUpdate(notification);
+      }
+    }
+
+    return { configOptions: buildSessionConfigOptions(session) };
   }
 
   async authenticate(_params: AuthenticateRequest): Promise<AuthenticateResponse> {
